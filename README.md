@@ -91,7 +91,9 @@ To store the blockchain, we need a lot of space. As a server installation, the L
 - `sudo mount -a`
 - `df /mnt/hdd`
 > Filesystem     1K-blocks  Used Available Use% Mounted on
+
 > /dev/sda1      479667880 73756 455158568   1% /mnt/hdd
+
 > (check if the hdd is mounted on /mnt/hdd)
 - `sudo chown -R bitcoin:bitcoin /mnt/hdd/`
 * Switch to user “bitcoin”, navigate to the hard disk and create the bitcoin directory:
