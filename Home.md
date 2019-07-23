@@ -55,7 +55,7 @@ So, we need to set up port forwarding on our router and tell it "forward the mes
 
 Tinker with your router's settings and search for help on the internet if you can't figure out how to do it on your router.
 
-
+Enable UPnP on your router. This enables some applications (like LND that we are going to use) to configure port forwarding automatically and also advertise their own external IP address to the network. If your router doesn't support UPnP, we can still do these manually.
 
 
 ### A. References
