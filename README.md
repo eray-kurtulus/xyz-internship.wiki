@@ -67,7 +67,7 @@ Choose `Expand Filesystem` and set `Memory Split` to 16.
 * Update and then upgrade the system, and install some required packages:  
 `sudo apt-get update`  
 `sudo apt-get upgrade`  
-`sudo apt-get install htop git curl bash-completion jq dphys-swapfile dirmngr --install-recommends`
+    `sudo apt-get install htop git curl bash-completion jq dphys-swapfile dirmngr --install-recommends`
 * We will use the main user "admin" instead of "pi" to make this guide more reusable with other platforms.  
 `sudo adduser admin`  
 `sudo adduser admin sudo`
