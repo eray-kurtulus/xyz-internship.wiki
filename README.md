@@ -1,5 +1,5 @@
 ## 0. Introduction
-This README explains the work I have done on my first internship at XYZ Technology.
+This README explains some of the work I have done on my first internship at XYZ Technology.
 
 Author: Eray Kurtuluş
 ***
