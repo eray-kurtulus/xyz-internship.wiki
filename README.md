@@ -50,7 +50,7 @@ So, we need to set up port forwarding on our router and tell it "forward the mes
 * Enable UPnP on your router. This enables some applications (like LND that we are going to use) to configure port forwarding automatically and also advertise their own external IP address to the network. If your router doesn't support UPnP, we can still advertise our external IP manually by running LND with additional arguments.
 
 #### 1.2.4. Configure Your Raspberry Pi
-* Connect to the Pi via SSH from a computer on the same network as the Pi using the command (for Linux): `ssh pi@192.168.1.23`, alter the local IP address according to the fixed address you have previously assigned to the Pi. The default username is `pi` and the default password is `raspberry`.
+Connect to the Pi via SSH from a computer on the same network as the Pi using the command (for Linux): `ssh pi@192.168.1.23`, alter the local IP address according to the fixed address you have previously assigned to the Pi. The default username is `pi` and the default password is `raspberry`.
 - Enter the command `sudo raspi-config`
 - Change the default password for the user pi. `1`
 - Next, choose update from the menu. `8`
