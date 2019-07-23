@@ -20,7 +20,7 @@ In this section, we're going to set up a Lightning Node that is connected to thi
 ***
 ### 1.2. Preparations
 #### 1.2.1. Download and Verify the Bitcoin Testnet Blockchain on Your PC
-We need to download the Bitcoin testnet blockchain and verify all the blocks and transactions to this date. Doing this on an Pi might take a long time. The testnet blockchain is currently ~30GB. We can download and verify the blockchain on our personal computer and then transfer the files to the Pi using SCP. You may skip this and directly download and verify the blockchain on the device you want to set up as a Lightning Node. (Installation instructions will be more detailed for an Pi on the following sections)
+We need to download the Bitcoin testnet blockchain and verify all the blocks and transactions to this date. Doing this on a Pi might take a long time. The testnet blockchain is currently ~30GB. We can download and verify the blockchain on our personal computer and then transfer the files to the Pi using SCP. You may skip this and directly download and verify the blockchain on the device you want to set up as a Lightning Node. (Installation instructions will be more detailed for a Pi on the following sections)
 
 * Download Bitcoin Core from: https://bitcoincore.org/en/download/
 * Choose the right option depending on your OS.
@@ -54,53 +54,50 @@ Connect to the Pi via SSH from a computer on the same network as the Pi using th
 - Enter the command `sudo raspi-config`
 - Change the default password for the user pi. `1`
 - Next, choose update from the menu. `8`
-- Network options `2`:
+- Network options `2`:  
 You may give your Pi a name, like `raspibolt`, and configure your WiFi connection.
-- Boot options `3`:
+- Boot options `3`:  
 Choose `Desktop / CLI` > `Console` and `Wait for network at boot`
-- Localization `4`:
+- Localization `4`:  
 Set your timezone and keyboard configuration.
-- Advanced `7`:
+- Advanced `7`:  
 Choose `Expand Filesystem` and set `Memory Split` to 16.
 - Exit by selecting `<finish>`, and answer `<no>` to the question.
 ***
-* Update and then upgrade the system, and install some required packages: 
-- `sudo apt-get update`
-- `sudo apt-get upgrade`
-- `sudo apt-get install htop git curl bash-completion jq dphys-swapfile dirmngr --install-recommends`
-* We will use the main user "admin" instead of "pi" to make this guide more reusable with other platforms.
-- `sudo adduser admin`
-- `sudo adduser admin sudo`
-* Set the password for the user root:
-- `sudo passwd root`
-* Reboot and login with the user "admin"
-- `sudo shutdown -r now`
-* The bitcoin and lightning processes will run in the background (as a “daemon”) and use the separate user “bitcoin” for security reasons. This user does not have admin rights and cannot change the system configuration.
-- `sudo adduser bitcoin`
+* Update and then upgrade the system, and install some required packages:  
+`sudo apt-get update`  
+`sudo apt-get upgrade`  
+`sudo apt-get install htop git curl bash-completion jq dphys-swapfile dirmngr --install-recommends`
+* We will use the main user "admin" instead of "pi" to make this guide more reusable with other platforms.  
+`sudo adduser admin`  
+`sudo adduser admin sudo`
+* Set the password for the user root:  
+`sudo passwd root`
+* Reboot and login with the user "admin"  
+`sudo shutdown -r now`
+* The bitcoin and lightning processes will run in the background (as a “daemon”) and use the separate user “bitcoin” for security reasons. This user does not have admin rights and cannot change the system configuration.  
+`sudo adduser bitcoin`
 ***
 To store the blockchain, we need a lot of space. As a server installation, the Linux native file system Ext4 is the best choice for the external hard disk, so we will format the hard disk, erasing all previous data. The external hard disk is then attached to the file system and can be accessed as a regular folder (this is called “mounting”).
 - Plug your hard disk into the running Pi and power the drive up.
 - Run the command `lsblk -o UUID,NAME,FSTYPE,SIZE,LABEL,MODEL` and get the 'NAME' for the main partition on the external hard disk.
 - Format the external hard disk with Ext4 (use [NAME] from above, e.g `/dev/sda1`) using the command: `sudo mkfs.ext4 /dev/[NAME]`
-- Copy the UUID that is provided as a result of this format command to a local text file on your PC.
-* Edit the fstab file and add the following as a single new line at the end (replace `UUID=123456`):
-- `sudo nano /etc/fstab`
-> UUID=123456 /mnt/hdd ext4 rw,nosuid,dev,noexec,noatime,nodiratime,auto,nouser,async,nofail 0 2
-* Create the directory to add the hard disk and set the correct owner:
-- `sudo mkdir /mnt/hdd`
-- `sudo mount -a`
-- `df /mnt/hdd`
-> Filesystem     1K-blocks  Used Available Use% Mounted on
-
-> /dev/sda1      479667880 73756 455158568   1% /mnt/hdd
-
-> (check if the hdd is mounted on /mnt/hdd)
-- `sudo chown -R bitcoin:bitcoin /mnt/hdd/`
-* Switch to user “bitcoin”, navigate to the hard disk and create the bitcoin directory:
-- `sudo su - bitcoin`
-- `cd /mnt/hdd`
-- `mkdir bitcoin`
-- `ls -la`
+- Copy the UUID that is provided as a result of this format command to a local text file on your PC.  
+* Edit the fstab file and add the following as a single new line at the end (replace `UUID=123456`):  
+`sudo nano /etc/fstab`
+    > UUID=123456 /mnt/hdd ext4 rw,nosuid,dev,noexec,noatime,nodiratime,auto,nouser,async,nofail 0 2
+* Create the directory to add the hard disk and set the correct owner:  
+`sudo mkdir /mnt/hdd`  
+`sudo mount -a`  
+`df /mnt/hdd` (check if the hdd is mounted on /mnt/hdd)  
+    > Filesystem     1K-blocks  Used Available Use% Mounted on       
+    > /dev/sda1      479667880 73756 455158568   1% /mnt/hdd   
+`sudo chown -R bitcoin:bitcoin /mnt/hdd/`
+* Switch to user “bitcoin”, navigate to the hard disk and create the bitcoin directory:  
+`sudo su - bitcoin`  
+`cd /mnt/hdd`  
+`mkdir bitcoin`  
+`ls -la`  
 * Exit the bitcoin user session with the command `exit`
 ***
 
