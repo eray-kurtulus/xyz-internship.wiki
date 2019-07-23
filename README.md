@@ -83,7 +83,7 @@ To store the blockchain, we need a lot of space. As a server installation, the L
 - Run the command `lsblk -o UUID,NAME,FSTYPE,SIZE,LABEL,MODEL` and get the 'NAME' for the main partition on the external hard disk.
 - Format the external hard disk with Ext4 (use [NAME] from above, e.g `/dev/sda1`) using the command: `sudo mkfs.ext4 /dev/[NAME]`
 - Copy the UUID that is provided as a result of this format command to a local text file on your PC.
-* Edit the fstab file and add the following as a new line at the end (replace `UUID=123456`):
+* Edit the fstab file and add the following as a single new line at the end (replace `UUID=123456`):
 - `sudo nano /etc/fstab`
 > UUID=123456 /mnt/hdd ext4 rw,nosuid,dev,noexec,noatime,nodiratime,auto,nouser,async,nofail 0 2
 * Create the directory to add the hard disk and set the correct owner:
