@@ -289,7 +289,7 @@ tail -f /home/bitcoin/.bitcoin/testnet3/debug.log
 bitcoin-cli -rpcuser=<yourusername> -rpcpassword=<yourpasswd> getblockchaininfo
 bitcoin-cli -rpcuser=<yourusername> -rpcpassword=<yourpasswd> stop
 ```  
-Remember to customize `<yourusername>` and `<yourpasswd>` in the commands above.  
+> Remember to customize `<yourusername>` and `<yourpasswd>` in the commands above.  
 
 I strongly recommend that you read about the options we've specified when running bitcoind. You can find information about them in the help message of bitcoind by running the command `bitcoind --help`.
 
@@ -345,13 +345,129 @@ After rebooting, the bitcoind should start and begin to sync and validate the Bi
 
 > Among other infos, the “verificationprogress” is shown. Once this value reaches almost 1 (0.999…), the blockchain is up-to-date and fully validated.
 
-Now that the installation of bitcoind is complete, we can copy the validated blocks from our PC to our Pi (if you have previously chosen to validate them on your computer, at 1.2.1.) using SCP. You may want to stop the bitcoind service before doing so. Customize the following command according to your setup and run it on your PC
+Now that the installation of bitcoind is complete, you can copy the validated blocks from your PC to your Pi (if you have previously chosen to validate them on your computer, at 1.2.1.) using SCP. You may want to stop the bitcoind service before doing so. Customize the following command according to your setup and run it on your PC:
 
     scp -r ~/.bitcoin/testnet3 admin@<rpi.local.IP>:.bitcoin/testnet3
 
 Once the copying is completed, you can start experimenting with and learning about `bitcoin-cli`.
 ***
 ### 1.4. Installing LND to the Raspberry Pi
+
+Now we will set up LND, the Lightning Network Daemon by [Lightning Labs](http://lightning.engineering/). You may check out their [Github repository](https://github.com/lightningnetwork/lnd/blob/master/README.md) for more information about their open-source project and Lightning in general.
+
+> You may get help from the [LND installation guide](https://dev.lightning.community/guides/installation/) if you get stuck at any point.
+
+* Install Go (install the latest version if 1.11 is not the latest)  
+`sudo apt-get install golang-1.11-go`  
+
+> golang-1.11-go puts binaries in `/usr/lib/go-1.11/bin`. If you want them on your PATH, you need to make that change yourself. 
+> Alternatively, you can run:
+> `sudo ln -s /usr/lib/go-1.11/bin/go /usr/local/bin/go`
+
+At this point, you should set your `$GOPATH` environment variable, which represents the path to your workspace. By default, `$GOPATH` is set to `~/go`. You will also need to add `$GOPATH/bin` to your `PATH`. This ensures that your shell will be able to detect the binaries you install.
+
+```
+export GOPATH=~/gocode
+export PATH=$PATH:$GOPATH/bin
+```
+
+It is highly recommended to place the above commands in your .bashrc or in a setup script so that you can avoid typing this every time you open a new terminal window.
+
+* Install LND:
+  ```
+  go get -d github.com/lightningnetwork/lnd
+  cd $GOPATH/src/github.com/lightningnetwork/lnd
+  make && make install
+  ```
+* Configure LND:
+  - Still as user ‘admin’, create a symbolic link to the `ip` binary located in `/bin/ip`, as it seems that LND cannot find it in some cases.  
+  `sudo ln -s /bin/ip /usr/bin/ip`
+  
+  - Open a “bitcoin” user session:  
+  `sudo su - bitcoin`
+  
+  - Create the LND working directory and the corresponding symbolic link:  
+  `mkdir /mnt/hdd/lnd`  
+  `ln -s /mnt/hdd/lnd /home/bitcoin/.lnd`  
+  `ls -la`
+
+  > You may want to create an LND configuration file, in this guide we will not do so.
+
+* Run LND (still as the user bitcoin):
+
+      lnd --bitcoin.active --bitcoin.testnet --bitcoin.node=bitcoind --debuglevel=info --nat --maxpendingchannels=5 --alias=your-nickname --color=#7ACCDA
+
+  > - The option `--nat` expects your internet router to support Universal Plug’n’Play (UPnP) and have it enabled. This allows LND to make your node reachable from outside your network by setting up port forwarding, announce your external ip address and update this information if your ip address changes. This is currently the only reliable configuration to have a routing Lightning node.  
+  > 
+  > - **If your router does not support UPnP**, LND will still work, but your node will be a private Lightning node for your own payments and not able to route payments for others. In this case, you need to delete the `--nat` flag in the command above, otherwise LND will not start. Another option is to pass your ip address (see [external guide](https://github.com/robclark56/RaspiBolt-Extras/blob/master/RB_extra_02.md)).
+  >
+  > - The `--color` can be set to any color, and the `--alias` can be set to any name of your choice. They are both publicly visible.
+
+* SSH into the Pi from a second terminal, start 'bitcoin' user session.
+* Create an LND wallet:  
+`lncli --network=testnet create`
+
+LND should start working now, you can examine its output on the first terminal window.
+
+* Check the current state of LND:  
+`lncli --network=testnet getinfo`
+
+* Let’s stop the server for the moment and focus on our primary SSH session again.  
+`lncli --network=testnet stop`  
+`exit`
+***
+**Autostart LND**
+
+Now, let’s set up LND to start automatically on system startup.
+
+* Create LND systemd unit with the following content, save and exit.  
+`sudo nano /etc/systemd/system/lnd.service`  
+
+  ```
+  # RaspiBolt: systemd unit for lnd
+  # /etc/systemd/system/lnd.service
+  
+  [Unit]
+  Description=LND Lightning Daemon
+  Wants=bitcoind.service
+  After=bitcoind.service
+  
+  [Service]
+  ExecStart=/usr/local/bin/lnd --bitcoin.active --bitcoin.testnet --bitcoin.node=bitcoind --debuglevel=info --nat --maxpendingchannels=5 --alias=your-name(publicly-visible) --color=#7ACCDA
+  
+  User=bitcoin
+  Group=bitcoin
+  Type=simple
+  KillMode=process
+  LimitNOFILE=128000
+  TimeoutSec=240
+  Restart=always
+  RestartSec=60
+  
+  [Install]
+  WantedBy=multi-user.target
+  ```
+
+* Enable, start and unlock LND:  
+`sudo systemctl enable lnd`   
+`sudo systemctl start lnd`   
+`systemctl status lnd`   
+`lncli --network=testnet unlock`
+
+Now, the daemon information is no longer displayed on the command line but written into the system journal. You can monitor the LND startup progress until it caught up with the testnet blockchain. This can take around 2 hours, after that you see a lot of very fast chatter (exit with `Ctrl-C`).
+
+`sudo journalctl -f -u lnd`
+***
+**Get some testnet Bitcoin**
+
+Your Lightning node is ready now. To use it on testnet, you can get some free testnet Bitcoin from a faucet.
+* Generate a new Bitcoin address to receive funds on-chain:
+`lncli --network=testnet newaddress np2wkh`
+* Get testnet bitcoin from [HERE](https://testnet-faucet.mempool.co). Or another testnet faucet.
+* Check your LND wallet balance:  
+`lncli --network=testnet walletbalance`
+* Monitor your transaction (the faucet shows the TX ID) on a [Blockchain explorer](https://testnet.smartbit.com.au).
+***
 
 
 
