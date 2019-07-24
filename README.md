@@ -290,6 +290,7 @@ bitcoin-cli -rpcuser=username -rpcpassword=securepasswd getblockchaininfo
 bitcoin-cli -rpcuser=username -rpcpassword=securepasswd stop
 ```  
 I strongly recommend that you read about the options we've specified when running bitcoind. You can find information about them in the help message of bitcoind by running the command `bitcoind --help`.
+
 Exit bitcoin user session with the command: `exit`
 ***
 **Autostart bitcoind on system startup**
