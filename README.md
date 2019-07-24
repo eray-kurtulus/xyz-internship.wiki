@@ -1,5 +1,5 @@
 ## 0. Introduction
-This README explains some of the work I have done on my first internship at XYZ Technology.
+This README explains some of the work I have done on my first internship, at XYZ Technology.
 
 Author: Eray Kurtuluş
 ***
@@ -41,10 +41,10 @@ Each time your Pi is connected to your router, it gets a random local IP address
 
 Then, we need to configure port forwarding on our router. Different applications use different network ports. When some computer on the internet wants to send messages to an application running on our Pi, it needs to know our router's public IP address. Let's say that our router has the public IP `1.2.3.4`. The remote computer sends messages to the address `1.2.3.4` and, say, the external port `4545`. Our router receives this message, and it has to know which computer on the local network listens for that message on which internal port. Configuring port forwarding is basically telling to the router "I want this local device to receive messages from that external port into this internal port.".
 
-* For the Bitcoin testnet, we want to listen to the port `18333`.
-* For the Lightning network, we want to listen to the port `9735`.
+> For the Bitcoin testnet, we want to listen to the port `18333`.  
+For the Lightning network, we want to listen to the port `9735`.  
 
-So, we need to set up port forwarding on our router and tell it "forward the messages you receive on port 18333 to my Pi's port 18333" and "forward the messages you receive on port 9735 to my Pi's port 9735". To do this, we should also tell the router our Pi's local IP address (remember that we've assigned a fixed address to our Pi).
+So, we need to set up port forwarding on our router and tell it "forward the messages you receive on port 18333 to my Pi's port 18333" and "forward the messages you receive on port 9735 to my Pi's port 9735". To do this, we should also tell the router our Pi's local IP address (remember that we've assigned a fixed local address to our Pi).
 
 * Tinker with your router's settings and search for help on the internet if you can't figure out how to do it on your router.
 * Enable UPnP on your router. This enables some applications (like LND that we are going to use) to configure port forwarding automatically and also advertise their own external IP address to the network. If your router doesn't support UPnP, we can still advertise our external IP manually by running LND with additional arguments.
@@ -64,10 +64,14 @@ Set your timezone and keyboard configuration.
 Choose `Expand Filesystem` and set `Memory Split` to 16.
 - Exit by selecting `<finish>`, and answer `<no>` to the question.
 ***
+**Adding a user, setting passwords**
+
 * Update and then upgrade the system, and install some required packages:  
-`sudo apt-get update`  
-`sudo apt-get upgrade`  
-`sudo apt-get install htop git curl bash-completion jq dphys-swapfile dirmngr --install-recommends`
+
+      sudo apt-get update  
+      sudo apt-get upgrade  
+      sudo apt-get install htop git curl bash-completion jq dphys-swapfile dirmngr --install-recommends
+
 * We will use the main user "admin" instead of "pi" to make this guide more reusable with other platforms.  
 `sudo adduser admin`  
 `sudo adduser admin sudo`
@@ -78,35 +82,198 @@ Choose `Expand Filesystem` and set `Memory Split` to 16.
 * The bitcoin and lightning processes will run in the background (as a “daemon”) and use the separate user “bitcoin” for security reasons. This user does not have admin rights and cannot change the system configuration.  
 `sudo adduser bitcoin`
 ***
+**Mounting the HDD**
+
 To store the blockchain, we need a lot of space. As a server installation, the Linux native file system Ext4 is the best choice for the external hard disk, so we will format the hard disk, erasing all previous data. The external hard disk is then attached to the file system and can be accessed as a regular folder (this is called “mounting”).
 - Plug your hard disk into the running Pi and power the drive up.
 - Run the command `lsblk -o UUID,NAME,FSTYPE,SIZE,LABEL,MODEL` and get the 'NAME' for the main partition on the external hard disk.
 - Format the external hard disk with Ext4 (use [NAME] from above, e.g `/dev/sda1`) using the command: `sudo mkfs.ext4 /dev/[NAME]`
 - Copy the UUID that is provided as a result of this format command to a local text file on your PC.  
 * Edit the fstab file and add the following as a single new line at the end (replace `UUID=123456`):  
-`sudo nano /etc/fstab`
-    > UUID=123456 /mnt/hdd ext4 rw,nosuid,dev,noexec,noatime,nodiratime,auto,nouser,async,nofail 0 2
+`sudo nano /etc/fstab`  
+
+      UUID=123456 /mnt/hdd ext4 rw,nosuid,dev,noexec,noatime,nodiratime,auto,nouser,async,nofail 0 2  
+
 * Create the directory to add the hard disk and set the correct owner:  
 `sudo mkdir /mnt/hdd`  
 `sudo mount -a`  
-`df /mnt/hdd` (check if the hdd is mounted on /mnt/hdd)  
-    > Filesystem     1K-blocks  Used Available Use% Mounted on       
-    > /dev/sda1      479667880 73756 455158568   1% /mnt/hdd   
-`sudo chown -R bitcoin:bitcoin /mnt/hdd/`
+`df /mnt/hdd`  (check if the hdd is mounted on /mnt/hdd)   
+
+      Filesystem     1K-blocks  Used Available Use% Mounted on       
+      /dev/sda1      479667880 73756 455158568   1% /mnt/hdd  
+
+  `sudo chown -R bitcoin:bitcoin /mnt/hdd/`
+  
 * Switch to user “bitcoin”, navigate to the hard disk and create the bitcoin directory:  
-`sudo su - bitcoin`  
-`cd /mnt/hdd`  
-`mkdir bitcoin`  
-`ls -la`  
-* Exit the bitcoin user session with the command `exit`
+
+  `sudo su - bitcoin`  
+  `cd /mnt/hdd`  
+  `mkdir bitcoin`  
+  `ls -la`  
+  
+* Exit the bitcoin user session with the command `exit`  
 ***
+**Swap file configuration**
 
-- ``
+Constant usage of a swap file can degrade your SD card very quickly. Therefore, we will move the swap file to the external hard disk.  
 
+  `sudo dphys-swapfile swapoff`  
+  `sudo dphys-swapfile uninstall`
+    
+Edit the configuration file and replace existing entries with the ones below. Save and exit.  
 
+  `sudo nano /etc/dphys-swapfile`   
+    
+    CONF_SWAPFILE=/mnt/hdd/swapfile
+    
+    # comment or delete the CONF_SWAPSIZE line. It will then be created dynamically 
+    #CONF_SWAPSIZE=
+
+Create new swap file and enable it:
+
+  `sudo dd if=/dev/zero of=/mnt/hdd/swapfile count=1000 bs=1MiB`  
+  `sudo chmod 600 /mnt/hdd/swapfile`  
+  `sudo mkswap /mnt/hdd/swapfile`  
+  `sudo dphys-swapfile setup`  
+  `sudo dphys-swapfile swapon`
+
+***
+**Security configurations**
+
+The Pi will be visible from the internet and therefore needs to be secured against attacks. A firewall controls what traffic is permitted and closes possible security holes.
+
+The line `ufw allow from 192.168.1.0/24…` below assumes that the local IP address of your Pi is something like `192.168.1.???`, the ??? being any number from 0 to 255. If your IP address is `12.34.56.78`, you must adapt this line to `ufw allow from 12.34.56.0/24…`.
+
+```
+sudo apt-get install ufw
+sudo su
+ufw default deny incoming
+ufw default allow outgoing
+ufw allow from 192.168.1.0/24 to any port 22 comment 'allow SSH from local LAN'
+ufw allow proto udp from 192.168.1.0/24 port 1900 to any comment 'allow local LAN SSDP for UPnP discovery'
+ufw allow 9735  comment 'allow Lightning'
+ufw allow 18333 comment 'allow Bitcoin testnet'
+ufw enable
+systemctl enable ufw
+ufw status
+exit
+```
+Optionally, you can also install “fail2ban”, a service that cuts off any system with five failed login attempts for ten minutes.
+
+  `sudo apt-get install fail2ban`
+
+Additionally, to secure the SSH login, you can completely disable the password login and require an SSH key certificate. Only someone with physical possession of the private key can login.
+
+- On your PC, (not the Pi) check for an existing private / public key pair:  
+  `ls -la ~/.ssh/*.pub`  
+- If files are listed, your public key should be one of the following files (by default):
+  > id_dsa.pub  
+ id_ecdsa.pub  
+ id_ed25519.pub  
+ id_rsa.pub  
+ 
+- If one of these files exist, skip ahead to the “Let’s make sure…” bullet point below. If none of those files exist, or you get a ` No such file or directory` do the following to create a new pair:
+
+  `ssh-keygen -t rsa -b 4096`  
+
+  You can press Enter to accept the default file location, and optionally assign a password to your key for additional security.
+
+* Let’s make sure that the `~/.ssh` directory exists on the Raspberry pi (Be sure to insert the IP of your Raspberry Pi in for RASPBERRY_PI_IP below):
+
+  `ssh admin@RASPBERRY_PI_IP 'mkdir -p ~/.ssh'`
+
+* Copy over your public key to the Raspberry Pi and set the file mode of the .ssh directory. If your public key file is something other than `id_rsa.pub`, substitute its filename below:
+
+      cat ~/.ssh/id_rsa.pub | ssh admin@RASPBERRY_PI_IP 'cat >> ~/.ssh/authorized_keys && chmod -R 700 ~/.ssh/'
+
+Now that our Pi has a copy of our public key, we can disable the password login.
+
+- Log in to the Raspberry Pi as “admin” with your SSH key (you shouldn’t be prompted for admin’s password anymore).
+- Edit ssh config file:  
+  `sudo nano /etc/ssh/sshd_config`
+- Change settings “ChallengeResponseAuthentication” and “PasswordAuthentication” to “no” (uncomment the line by removing # if necessary). Save and exit.
+- Copy the SSH public key for user “root”, just in case:  
+
+  `sudo mkdir /root/.ssh`  
+  `sudo cp /home/admin/.ssh/authorized_keys /root/.ssh/`  
+  `sudo chown -R root:root /root/.ssh/`  
+  `sudo chmod -R 700 /root/.ssh/`  
+  `sudo systemctl restart ssh`
+
+- Exit and log in again. You can no longer log in with “pi” or “bitcoin”, only “admin” and “root” have the necessary SSH keys.
+
+In case your RaspiBolt is swamped with internet requests (honest or malicious due to a DDoS attack), you will quickly encounter the `can't accept connection: too many open files` error. This is due to a limit on open files (representing individual tcp connections) that is set too low.
+
+* Edit the following three files, add the additional line(s) right before the end comment, save and exit.
+1. `sudo nano /etc/security/limits.conf`  
+
+   ```
+   *    soft nofile 128000  
+   *    hard nofile 128000  
+   root soft nofile 128000  
+   root hard nofile 128000  
+   ```
+2. `sudo nano /etc/pam.d/common-session`  
+
+   ```
+   session required pam_limits.so
+   ```
+3. `sudo nano /etc/pam.d/common-session-noninteractive`  
+
+   ```
+   session required pam_limits.so
+   ```
+***
+### 1.3. Installing Bitcoin Core to the Raspberry Pi
+
+The base of the Lightning node is a fully trustless [Bitcoin Core](https://bitcoin.org/en/bitcoin-core/) node. It keeps a complete copy of the blockchain and validates all transactions and blocks. By doing all this work ourselves, nobody else needs to be trusted.
+
+We will download the software directly from bitcoin.org and install it.
+
+- Login as “admin” and create a download folder:  
+`mkdir /home/admin/download`  
+`cd /home/admin/download`
+
+We download the latest Bitcoin Core binaries (the application) and compare the file with the signed checksum. This is a precaution to make sure that this is an official release and not a malicious version trying to steal our money.
+
+- Get the latest download links from [bitcoincore.org/en/download](https://bitcoincore.org/en/download) (ARM Linux 32 bit), as they change with each update. Then run the following commands (with adjusted filenames) and check the output where indicated:
+
+  ```
+  # download Bitcoin Core binary
+  $ wget https://bitcoincore.org/bin/bitcoin-core-0.18.0/bitcoin-0.18.0-  arm-linux-gnueabihf.tar.gz
+  $ wget https://bitcoincore.org/bin/bitcoin-core-0.18.0/SHA256SUMS.asc
+  $ wget https://bitcoin.org/laanwj-releases.asc
+  
+  # check that the reference checksum matches the real checksum
+  # (ignore the "lines are improperly formatted" warning)
+  $ sha256sum --check SHA256SUMS.asc --ignore-missing
+  > bitcoin-0.18.0-arm-linux-gnueabihf.tar.gz: OK
+  
+  # import the public key of Wladimir van der Laan, verify the signed  checksum file
+  # and check the fingerprint again in case of malicious keys
+  $ gpg --import ./laanwj-releases.asc
+  $ gpg --refresh-keys
+  $ gpg --verify SHA256SUMS.asc
+  > gpg: Good signature from "Wladimir J. van der Laan ..."
+  > Primary key fingerprint: 01EA 5486 DE18 A882 D4C2 6845 90C8 019E 36C2 E964
+  ```
+
+- Extract the Bitcoin Core binaries, install them and check the version.
+  ```
+  $ tar -xvf bitcoin-0.18.0-arm-linux-gnueabihf.tar.gz
+  $ sudo install -m 0755 -o root -g root -t /usr/local/bin bitcoin-0.18.0/bin/*
+  $ bitcoind --version
+  > Bitcoin Core Daemon version v0.18.0
+  ```  
+
+We use the Bitcoin daemon, called “bitcoind”, that runs in the background without user interface and stores all data in a the directory `/home/bitcoin/.bitcoin`. Instead of creating a real directory, we create a link that points to a directory on the external hard disk.
 
 
 ### A. References
 * https://stadicus.github.io/RaspiBolt/
 * https://medium.com/coinmonks/bitcoin-lightning-network-run-your-node-at-home-for-fun-and-no-profit-da5b61be2ba9
 
+
+
+
+> Written with [StackEdit](https://stackedit.io/).
