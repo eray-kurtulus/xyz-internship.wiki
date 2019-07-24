@@ -473,6 +473,7 @@ Your Lightning node is ready now. To use it on testnet, you can get some free te
 
 ***
 ### A. References
+* https://dev.lightning.community/guides/installation/
 * https://dev.lightning.community/tutorial/
 * https://stadicus.github.io/RaspiBolt/
 * https://medium.com/coinmonks/bitcoin-lightning-network-run-your-node-at-home-for-fun-and-no-profit-da5b61be2ba9
