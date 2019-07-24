@@ -213,12 +213,12 @@ In case your RaspiBolt is swamped with internet requests (honest or malicious du
    root soft nofile 128000  
    root hard nofile 128000  
    ```
-2. `sudo nano /etc/pam.d/common-session`  
+2. `sudo nano /etc/pam.d/common-session`
 
    ```
    session required pam_limits.so
    ```
-3. `sudo nano /etc/pam.d/common-session-noninteractive`  
+3. `sudo nano /etc/pam.d/common-session-noninteractive`
 
    ```
    session required pam_limits.so
@@ -266,13 +266,43 @@ We download the latest Bitcoin Core binaries (the application) and compare the f
   > Bitcoin Core Daemon version v0.18.0
   ```  
 
-We use the Bitcoin daemon, called “bitcoind”, that runs in the background without user interface and stores all data in a the directory `/home/bitcoin/.bitcoin`. Instead of creating a real directory, we create a link that points to a directory on the external hard disk.
+We use the Bitcoin daemon, called “bitcoind”, that runs in the background without user interface and stores all data in the directory `/home/bitcoin/.bitcoin` (or `~/.bitcoin` for the user named 'bitcoin'). Instead of creating a real directory, we create a link that points to a directory on the external hard disk.
+
+- Change to user 'bitcoin'  
+`sudo su - bitcoin`
+- Add a symbolic link that points to the external hard disk  
+`ln -s /mnt/hdd/bitcoin /home/bitcoin/.bitcoin`
+- Navigate to the home directory and check the symbolic link (the target must not be red). The content of this directory will actually be on the external hard disk.  
+`ls -la`
+
+![verify .bitcoin symlink](https://stadicus.github.io/RaspiBolt/images/30_show_symlink.png)
+
+You may create a file named 'bitcoin.conf' in the directory `/home/bitcoin/.bitcoin/` to make the configuration easier, but in this guide, we will specify the options when we are running bitcoind from the terminal in order to learn more about them.
+***
+**Running bitcoind**
+
+Still logged in as user “bitcoin”, let’s start “bitcoind” manually. Monitor the log file a few minutes to see if it works fine (it may stop at “dnsseed thread exit”, that’s ok). Exit the logfile monitoring with `Ctrl-C`, check the blockchain info and, if there are no errors, stop “bitcoind” again.
+
+```
+bitcoind -testnet -server -daemon -rpcuser=username -rpcpassword=securepasswd -onlynet=ipv4 -zmqpubrawblock=tcp://127.0.0.1:28332 -zmqpubrawtx=tcp://127.0.0.1:28333 -maxconnections=40 -maxuploadtarget=1000 -maxmempool=50 -maxorphantx=10 -dbcache=100
+tail -f /home/bitcoin/.bitcoin/testnet3/debug.log
+bitcoin-cli -rpcuser=username -rpcpassword=securepasswd getblockchaininfo
+bitcoin-cli -rpcuser=username -rpcpassword=securepasswd stop
+```  
+I strongly recommend that you read about the options we've specified when running bitcoind. You can find information about them in the help message of bitcoind by running the command `bitcoind --help`.
+Exit bitcoin user session with the command: `exit`
+***
+**Autostart bitcoind on system startup**
+
+The system needs to run the bitcoin daemon automatically in the background, even when nobody is logged in. We use "systemd", a daemon that controls the startup process using configuration files.
 
 
+
+***
 ### A. References
+* https://dev.lightning.community/tutorial/
 * https://stadicus.github.io/RaspiBolt/
 * https://medium.com/coinmonks/bitcoin-lightning-network-run-your-node-at-home-for-fun-and-no-profit-da5b61be2ba9
-
 
 
 
