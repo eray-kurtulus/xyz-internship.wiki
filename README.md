@@ -284,11 +284,13 @@ You may create a file named 'bitcoin.conf' in the directory `/home/bitcoin/.bitc
 Still logged in as user “bitcoin”, let’s start “bitcoind” manually. Monitor the log file a few minutes to see if it works fine (it may stop at “dnsseed thread exit”, that’s ok). Exit the logfile monitoring with `Ctrl-C`, check the blockchain info and, if there are no errors, stop “bitcoind” again.
 
 ```
-bitcoind -testnet -server -daemon -rpcuser=username -rpcpassword=securepasswd -onlynet=ipv4 -zmqpubrawblock=tcp://127.0.0.1:28332 -zmqpubrawtx=tcp://127.0.0.1:28333 -maxconnections=40 -maxuploadtarget=1000 -maxmempool=50 -maxorphantx=10 -dbcache=100
+bitcoind -testnet -server -daemon -rpcuser=<yourusername> -rpcpassword=<yourpasswd> -onlynet=ipv4 -zmqpubrawblock=tcp://127.0.0.1:28332 -zmqpubrawtx=tcp://127.0.0.1:28333 -maxconnections=40 -maxuploadtarget=1000 -maxmempool=50 -maxorphantx=10 -dbcache=100
 tail -f /home/bitcoin/.bitcoin/testnet3/debug.log
-bitcoin-cli -rpcuser=username -rpcpassword=securepasswd getblockchaininfo
-bitcoin-cli -rpcuser=username -rpcpassword=securepasswd stop
+bitcoin-cli -rpcuser=<yourusername> -rpcpassword=<yourpasswd> getblockchaininfo
+bitcoin-cli -rpcuser=<yourusername> -rpcpassword=<yourpasswd> stop
 ```  
+Remember to customize `<yourusername>` and `<yourpasswd>` in the commands above.  
+
 I strongly recommend that you read about the options we've specified when running bitcoind. You can find information about them in the help message of bitcoind by running the command `bitcoind --help`.
 
 Exit bitcoin user session with the command: `exit`
@@ -296,6 +298,60 @@ Exit bitcoin user session with the command: `exit`
 **Autostart bitcoind on system startup**
 
 The system needs to run the bitcoin daemon automatically in the background, even when nobody is logged in. We use "systemd", a daemon that controls the startup process using configuration files.
+
+* Create the configuration file in the Nano text editor and copy the following text (don't forget to replace `<yourusername>` and `<yourpasswd>`):  
+`sudo nano /etc/systemd/system/bitcoind.service`
+
+  ```
+  # RaspiBolt: systemd unit for bitcoind
+  # /etc/systemd/system/bitcoind.service
+  
+  [Unit]
+  Description=Bitcoin daemon
+  After=network.target
+  
+  [Service]
+  ExecStartPre=/bin/sh -c 'sleep 30'
+  ExecStart=/usr/local/bin/bitcoind -testnet -server -daemon -rpcuser=<yourusername> -rpcpassword=<yourpasswd> -onlynet=ipv4 -zmqpubrawblock=tcp://127.0.0.1:28332 -zmqpubrawtx=tcp://127.0.0.1:28333 -maxconnections=40 -maxuploadtarget=1000 -maxmempool=50 -maxorphantx=10 -dbcache=100 -pid=/home/bitcoin/.bitcoin/bitcoind.pid
+  PIDFile=/home/bitcoin/.bitcoin/bitcoind.pid
+  User=bitcoin
+  Group=bitcoin
+  Type=forking
+  KillMode=process
+  Restart=always
+  TimeoutSec=120
+  RestartSec=30
+  
+  [Install]
+  WantedBy=multi-user.target
+  ```
+  
+* Save and exit. Enable the configuration file.  
+`sudo systemctl enable bitcoind.service`
+* Restart the Pi  
+`sudo shutdown -r now`
+***
+After rebooting, the bitcoind should start and begin to sync and validate the Bitcoin blockchain.
+
+* Wait a bit, reconnect via SSH and login with the user “admin”.  
+* Check the status of the bitcoin daemon that was started by systemd (exit with `Ctrl-C`)  
+`systemctl status bitcoind.service`  
+* See bitcoind in action by monitoring its log file (exit with `Ctrl-C`)  
+`sudo tail -f /home/bitcoin/.bitcoin/testnet3/debug.log`  
+* Use the Bitcoin Core client `bitcoin-cli` to get information about the current blockchain (you need to pass `-rpcuser` and `-rpcpassword`):  
+`bitcoin-cli -testnet -rpcuser=<yourusername> -rpcpassword=<yourpasswd> getblockchaininfo`
+
+> When “bitcoind” is still starting, you may get an error message like “verifying blocks”. That’s normal, just give it a few minutes.
+
+> Among other infos, the “verificationprogress” is shown. Once this value reaches almost 1 (0.999…), the blockchain is up-to-date and fully validated.
+
+Now that the installation of bitcoind is complete, we can copy the validated blocks from our PC to our Pi (if you have previously chosen to validate them on your computer, at 1.2.1.) using SCP. You may want to stop the bitcoind service before doing so. Customize the following command according to your setup and run it on your PC
+
+    scp -r ~/.bitcoin/testnet3 admin@<rpi.local.IP>:.bitcoin/testnet3
+
+Once the copying is completed, you can start experimenting with and learning about `bitcoin-cli`.
+***
+### 1.4. Installing LND to the Raspberry Pi
 
 
 
