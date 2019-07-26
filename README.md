@@ -230,7 +230,7 @@ The base of the Lightning node is a fully trustless [Bitcoin Core](https://bitco
 
 We will download the software directly from bitcoin.org and install it.
 
-- Login as “admin” and create a download folder:  
+- Login as 'admin' and create a download folder:  
 `mkdir /home/admin/download`  
 `cd /home/admin/download`
 
@@ -281,7 +281,7 @@ You may create a file named 'bitcoin.conf' in the directory `/home/bitcoin/.bitc
 ***
 **Running bitcoind**
 
-Still logged in as user “bitcoin”, let’s start “bitcoind” manually. Monitor the log file a few minutes to see if it works fine (it may stop at “dnsseed thread exit”, that’s ok). Exit the logfile monitoring with `Ctrl-C`, check the blockchain info and, if there are no errors, stop “bitcoind” again.
+Still logged in as user 'bitcoin', let’s start bitcoind manually. Monitor the log file a few minutes to see if it works fine (it may stop at “dnsseed thread exit”, that’s ok). Exit the logfile monitoring with `Ctrl-C`, check the blockchain info and, if there are no errors, stop bitcoind again.
 
 ```
 bitcoind -testnet -server -daemon -rpcuser=<yourusername> -rpcpassword=<yourpasswd> -onlynet=ipv4 -zmqpubrawblock=tcp://127.0.0.1:28332 -zmqpubrawtx=tcp://127.0.0.1:28333 -maxconnections=40 -maxuploadtarget=1000 -maxmempool=50 -maxorphantx=10 -dbcache=100
@@ -339,7 +339,9 @@ After rebooting, the bitcoind should start and begin to sync and validate the Bi
 * See bitcoind in action by monitoring its log file (exit with `Ctrl-C`)  
 `sudo tail -f /home/bitcoin/.bitcoin/testnet3/debug.log`  
 * Use the Bitcoin Core client `bitcoin-cli` to get information about the current blockchain (you need to pass `-rpcuser` and `-rpcpassword`):  
-`bitcoin-cli -testnet -rpcuser=<yourusername> -rpcpassword=<yourpasswd> getblockchaininfo`
+  ```
+  bitcoin-cli -testnet -rpcuser=<yourusername> -rpcpassword=<yourpasswd> getblockchaininfo
+  ```
 
 > When “bitcoind” is still starting, you may get an error message like “verifying blocks”. That’s normal, just give it a few minutes.
 
@@ -367,11 +369,11 @@ Now we will set up LND, the Lightning Network Daemon by [Lightning Labs](http://
 At this point, you should set your `$GOPATH` environment variable, which represents the path to your workspace. By default, `$GOPATH` is set to `~/go`. You will also need to add `$GOPATH/bin` to your `PATH`. This ensures that your shell will be able to detect the binaries you install.
 
 ```
-export GOPATH=~/gocode
+export GOPATH=~/go
 export PATH=$PATH:$GOPATH/bin
 ```
 
-It is highly recommended to place the above commands in your .bashrc or in a setup script so that you can avoid typing this every time you open a new terminal window.
+It is highly recommended to place the above commands in your `.bashrc` or in a setup script so that you can avoid typing this every time you open a new terminal window.
 
 * Install LND:
   ```
@@ -383,7 +385,7 @@ It is highly recommended to place the above commands in your .bashrc or in a set
   - Still as user ‘admin’, create a symbolic link to the `ip` binary located in `/bin/ip`, as it seems that LND cannot find it in some cases.  
   `sudo ln -s /bin/ip /usr/bin/ip`
   
-  - Open a “bitcoin” user session:  
+  - Open a 'bitcoin' user session:  
   `sudo su - bitcoin`
   
   - Create the LND working directory and the corresponding symbolic link:  
@@ -448,6 +450,8 @@ Now, let’s set up LND to start automatically on system startup.
   WantedBy=multi-user.target
   ```
 
+> You can assign an alias and a color to your node. Examine the `[Service]` part above.
+
 * Enable, start and unlock LND:  
 `sudo systemctl enable lnd`   
 `sudo systemctl start lnd`   
@@ -461,6 +465,7 @@ Now, the daemon information is no longer displayed on the command line but writt
 **Get some testnet Bitcoin**
 
 Your Lightning node is ready now. To use it on testnet, you can get some free testnet Bitcoin from a faucet.
+
 * Generate a new Bitcoin address to receive funds on-chain:
 `lncli --network=testnet newaddress np2wkh`
 * Get testnet bitcoin from [HERE](https://testnet-faucet.mempool.co). Or another testnet faucet.
@@ -468,15 +473,291 @@ Your Lightning node is ready now. To use it on testnet, you can get some free te
 `lncli --network=testnet walletbalance`
 * Monitor your transaction (the faucet shows the TX ID) on a [Blockchain explorer](https://testnet.smartbit.com.au).
 ***
+## 2. How to Set Up a Local Cluster of LND Nodes
+### 2.1. Introduction
+In this stage, we will set up a local cluster of nodes `A`, `B`, and `C`, have them talk to each other, set up channels, and route payments between one another.  
+***
+### 2.2. Setting Up the Cluster
+I will assume the bitcoind and an LND instance have already started running. (If you have successfully completed the steps above, they should start as soon as you boot the Pi) If not, you should start them now.  
+
+Let's say that the owner of this LND node is Alice, and let's call this node `A` for simplicity. We will run two more instances of LND's and call them `B` and `C`. To keep things as clean and separate as possible, open up a new terminal window, ensure you have `$GOPATH` set and `$GOPATH/bin` in your `PATH`, and create a new directory under `$GOPATH` called `dev` that will represent our development space. We will create separate folders to store the states of `B`, and `C`, and run all of our `lnd` nodes on different `localhost` ports.
+
+```
+# Create our development space
+cd $GOPATH
+mkdir dev
+cd dev
+
+# Create folders for our nodes
+mkdir bob charlie
+```
+
+> The `A` node is using the default data directory.  
+
+The directory structure of `$GOPATH` should now look like this:
+
+```
+├── bin
+│   └── ...
+├── dev
+│   ├── bob
+│   └── charlie
+├── pkg
+│   └── ...
+├── rpc
+│   └── ...
+└── src
+    └── ...
+```
+
+Start up the `B` node from within the `bob` directory, and the `C` node from within the `charlie` directory. Doing so will configure the `datadir` and `logdir` to be in separate locations so that there is never a conflict.
+
+> Keep in mind that for each additional terminal window you open, you need to set `$GOPATH` and include `$GOPATH/bin` in your `PATH`, if you haven't placed the necessary commands in your `.bashrc` or in a setup script.
+> 
+> ``` 
+> export GOPATH=~/go  
+> export PATH=$PATH:$GOPATH/bin  
+> ```
+
+Run `B` and `C`:
+
+```
+# In a new terminal window
+cd $GOPATH/dev/bob
+bob$ lnd --rpclisten=localhost:10002 --listen=localhost:10012
+--restlisten=localhost:8002 --datadir=data --logdir=log --debuglevel=info --bitcoin.testnet --bitcoin.active --bitcoin.node=bitcoind --bitcoind.rpcuser=<yourusername> --bitcoind.rpcpass=<yourpasswd> --bitcoind.zmqpubrawblock=tcp://127.0.0.1:28332 --bitcoind.zmqpubrawtx=tcp://127.0.0.1:28333
+
+# In another terminal window
+cd $GOPATH/dev/charlie
+charlie$ lnd --rpclisten=localhost:10003 --listen=localhost:10013 --restlisten=localhost:8003 --datadir=data --logdir=log --debuglevel=info --bitcoin.testnet --bitcoin.active --bitcoin.node=bitcoind --bitcoind.rpcuser=<yourusername> --bitcoind.rpcpass=<yourpasswd> --bitcoind.zmqpubrawblock=tcp://127.0.0.1:28332 --bitcoind.zmqpubrawtx=tcp://127.0.0.1:28333
+```
+
+> Note that the `--bitcoind.rpcuser` and `--bitcoind.rpcpass` we are setting here should match the ones we've set when we were configuring the bitcoind.
+> 
+> If you omit the last 4 arguments (`--bitcoind.rpcuser`, `--bitcoind.rpcpass`, `--bitcoind.zmqpubrawblock`, `--bitcoind.zmqpubrawtx`) LND will try to read them from your `bitcoin.conf` file. If you have created such a configuration file, you can omit them.
+
+> An RPC (**remote procedure call**) is when a computer program causes a procedure (subroutine) to execute in a different [address space](https://en.wikipedia.org/wiki/Context_switch "Context switch") (commonly on another computer on a shared network). This is a form of client–server interaction (caller is client, executor is server), typically implemented via a request–response message-passing system.
+ 
+LND makes remote-procedure-calls to bitcoind to interact with it. And we will also use RPC to interact with the LND instances. All three of our LND instances will interact with the same bitcoind server, and we're passing the same parameters to each of them.  
+
+However, when we want to interact with our LND nodes, we want to be able to differentiate between them. For example, we want to be able to say "open a channel to node `B` and put 1 BTC in it" to node `A` and we don't want other nodes to get confused and also open a channel to node `B`. This is the reason we are setting different `--rpclisten` ports for our LND instances.
+
+Breaking down the components of the commands above:
+
+- `--rpclisten`: The host:port to listen for the RPC server. This is the primary way an application will communicate with `lnd`
+- `--listen`: The host:port to listen on for incoming P2P connections. This is at the networking level, and is distinct from the Lightning channel networks and the Bitcoin network itself.
+- `--restlisten`: The host:port exposing a REST api for interacting with `lnd` over HTTP. For example, you can get `B`’s channel balance by making a GET request to `localhost:8002/v1/channels`. We don't need this at the moment but we should assign different network ports to each `lnd` instance so that they don't try to listen to the same port (and raise errors).
+- `--datadir`: The directory that `lnd`’s data will be stored inside
+- `--logdir`: The directory to log output.
+- `--debuglevel`: The logging level for all subsystems. Can be set to `trace`, `debug`, `info`, `warn`, `error`, `critical`.
+- `--bitcoin.testnet`: Specifies to use the `testnet`
+- `--bitcoin.active`: Specifies that bitcoin is active. Can also include `--litecoin.active` to activate Litecoin.
+- `--bitcoin.node=bitcoind`: Use the `bitcoind` full node to interface with the blockchain.
+- `--bitcoind.rpcuser` and `--bitcoind.rpcpass`: The username and password for the `bitcoind` instance.
+- `--bitcoind.zmqpubrawblock`: The address listening for ZMQ connections to deliver raw block notifications.
+- `--bitcoind.zmqpubrawtx`: The address listening for ZMQ connections to deliver raw transaction notifications.
+***
+**Using lncli and authentication**
+
+Now that we have our `lnd` nodes up and running, let’s interact with them! To control `lnd` we will need to use `lncli`, the command line interface.
+
+`lnd` uses [macaroons](https://github.com/lightningnetwork/lnd/issues/20) for authentication to the RPC server. `lncli` typically looks for an `admin.macaroon` file in the LND home directory, but since we changed the location of our application data, we have to set `--macaroonpath` in the following command. To disable macaroons, pass the `--no-macaroons` flag into both `lncli` and `lnd`.
+
+We will test our RPC connection to the node `B`. Notice that in the following command we specify the `--rpcserver` here, which corresponds to `--rpclisten=10002` that we set when starting the `lnd` node `B`.
+
+Open up a new terminal window, set `$GOPATH` and include `$GOPATH/bin` in your `PATH` as usual. Let’s create `B`’s wallet and set a passphrase:
+
+```
+cd $GOPATH/dev/bob
+bob$ lncli --rpcserver=localhost:10002 --macaroonpath=data/admin.macaroon --network=testnet create
+```
+
+You can now request some basic information as follows:
+
+```
+bob$ lncli --rpcserver=localhost:10002 --macaroonpath=data/admin.macaroon --network=testnet getinfo
+```
+
+`lncli` just made an RPC call to the `lnd` node `B`. This is a good way to test if your nodes are up and running and `lncli` is functioning properly. Note that in future sessions you may need to call `lncli unlock` (with the necessary arguments) to unlock the node with the password you just set.
+
+Open up a new terminal window and do the same for the node `C`.
+
+```
+cd $GOPATH/dev/charlie
+charlie$ lncli --rpcserver=localhost:10003 --macaroonpath=data/admin.macaroon --network=testnet create
+```
+
+> Notice that the `--rpcserver` parameter we're passing above corresponds to `--rpclisten=10003` that we set when starting the `lnd` node `C`.
+
+If you haven't already unlocked (we've created one previously at section 1.4.) the node `A`'s wallet, this is how you do it:
+
+```
+lncli --network=testnet unlock
+```
+
+> Notice that we haven't passed the arguments `--rpcserver` and `--macaroonpath`. This is because our LND node `A` is using the default settings and therefore `lncli` already knows the correct port to send messages to for the RPC calls, and the correct macaroon path for authenticating the RPC connection.
+
+***
+**Setting aliases**
+
+To avoid typing the `--rpcserver=localhost:1000X`, `--macaroonpath` and `--network` flags every time we want to interact with the nodes `B` and `C`, we can set some aliases. Add the following lines to your `.bashrc`:
+
+```
+alias lnclib="lncli --rpcserver=localhost:10002 --macaroonpath=data/admin.macaroon --network=testnet"
+alias lnclic="lncli --rpcserver=localhost:10003 --macaroonpath=data/admin.macaroon --network=testnet"
+```
+
+To make sure this was applied to your current terminal windows, rerun your `.bashrc` file:
+
+```
+bob$ source ~/.bashrc
+charlie$ source ~/.bashrc
+```
+
+For simplicity, the rest of the tutorial will assume that this step was completed.
+***
+### 2.3. Experimenting with lncli
+#### 2.3.1. Setting Up Bitcoin Addresses and Getting Some Testnet Bitcoin
+
+We need to create addresses and transfer some testnet Bitcoin to them from a faucet, just like we did for the node `A` at the last part of the section 1.4.
+
+
+> Generate new Bitcoin addresses to receive funds on-chain:
+```
+# From the terminal window which is in $GOPATH/dev/bob
+bob$ lnclib newaddress np2wkh
+```
+```
+# From the terminal window which is in $GOPATH/dev/charlie
+charlie$ lnclic newaddress np2wkh
+```
+> Get testnet bitcoin from [HERE](https://testnet-faucet.mempool.co). Or another testnet faucet.
+
+> Check your LND wallet balance:  
+```
+bob$ lnclib walletbalance
+```
+```
+charlie$ lnclic walletbalance
+```
+***
+#### 2.3.2. Creating the P2P Network
+
+Now that all three nodes are up and running and have some testnet Bitcoin, we can start connecting them to each other.
+
+* Connect `A` to `B`:
+
+```
+# Get B's identity pubkey:
+bob$ lnclib getinfo
+{
+--->"identity_pubkey": <B_PUBKEY>,
+    "alias": "",
+    "num_pending_channels": 0,
+    ...
+    ...
+```
+```
+# Connect A and B together
+$ lncli -n testnet connect <B_PUBKEY>@localhost:10012
+{
+
+}
+```
+
+> Notice that `localhost:10012` corresponds to the `--listen=localhost:10012` flag we set when starting the `lnd` node `B`. (not `--rpclisten`)
+
+* Check that `A` and `B` are now aware of each other:
+
+```
+# Check that A has added B as a peer:
+alice$ lnclia listpeers
+{
+    "peers": [
+        {
+            "pub_key": <B_PUBKEY>,
+            "address": "127.0.0.1:10012",
+            "bytes_sent": "7",
+            "bytes_recv": "7",
+            "sat_sent": "0",
+            "sat_recv": "0",
+            "inbound": false,
+            "ping_time": "0"
+        }
+    ]
+}
+
+# Check that B has added A as a peer:
+bob$ lnclib listpeers
+{
+    "peers": [
+        {
+            "pub_key": <A_PUBKEY>,
+            "address": "127.0.0.1:9735",
+            "bytes_sent": "318",
+            "bytes_recv": "318",
+            "sat_sent": "0",
+            "sat_recv": "0",
+            "inbound": true,
+            "ping_time": "5788"
+        }
+    ]
+}
+```
+* Finish up the P2P network by connecting `C` to `B`:
+```
+charlie$ lnclic connect <B_PUBKEY>@localhost:10012
+```
+***
+### 2.3.3. Opening Channels and Sending Payments
+
+Before we can send payments, we will need to set up payment channels from `A` to `B`, and `B` to `C`.
+
+* First, let’s open the `A`<–>`B` channel.
+  ```
+  lncli -n testnet openchannel --node_key=<B_PUBKEY> --local_amt=50000
+  ```
+  > `--local_amt` specifies the amount of money that `A` will commit to the channel. To see the full list of options, you can try `lncli openchannel --help`.
+  > 
+  > Notice the `-n testnet` argument. It is the shorthand of the `--network=testnet`.
+
+* Let's open the `B`<->`C` channel.  
+  ```
+  bob$ lnclib openchannel --node_key=<C_PUBKEY> --local_amt=50000
+  ```  
+    > Notice that we didn't pass the `-n testnet` argument this time as we are using the alias `lnclib` which includes the required flags.  
+    
+Now we need to wait for a while so that the transactions which announce the channels are confirmed.  
+
+* Wait for some time. You can examine the output of one of the LND instances to see when a new block is mined.  
+
+  > If we were running on simnet instead of the testnet, we could manually mine blocks without waiting.
+
+* Check that `A`<–>`B` channel was created:
+
+```
+lncli -n testnet listchannels
+{
+    "channels": [
+        {
+            "active": true,
+            "remote_pubkey": <B_PUBKEY>,
+            "channel_point": "*****************************",
+            "chan_id": "*******************",
+            "capacity": "50000",
+            ...
+            ...
+```
 
 
 
 ***
 ### A. References
-* https://dev.lightning.community/guides/installation/
 * https://dev.lightning.community/tutorial/
 * https://stadicus.github.io/RaspiBolt/
+* https://dev.lightning.community/guides/installation/
 * https://medium.com/coinmonks/bitcoin-lightning-network-run-your-node-at-home-for-fun-and-no-profit-da5b61be2ba9
+* https://en.wikipedia.org/wiki/Remote_procedure_call
 
 
 
