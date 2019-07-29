@@ -671,7 +671,7 @@ $ lncli -n testnet connect <B_PUBKEY>@localhost:10012
 
 ```
 # Check that A has added B as a peer:
-alice$ lnclia listpeers
+$ lncli -n testnet listpeers
 {
     "peers": [
         {
@@ -784,7 +784,7 @@ charlie$ lnclic addinvoice --amt=1000
 * Then, `A` needs to accept the payment:
 
 ```
-alice$ lnclia sendpayment --pay_req=<encoded_invoice>
+$ lncli -n testnet sendpayment --pay_req=<encoded_invoice>
 {
 	"payment_error": "",
 	"payment_preimage": "*****************************************bf26cc064904729a21e28",
@@ -805,7 +805,7 @@ alice$ lnclia sendpayment --pay_req=<encoded_invoice>
 }
 
 # Check that A's channel balance was decremented accordingly:
-alice$ lnclia listchannels
+$ lncli -n testnet listchannels
 
 # Check that C's channel was credited with the payment amount:
 charlie$ lnclic listchannels
@@ -849,11 +849,59 @@ bob$ lnclib walletbalance
 ```
 
 ***
-#### 2.3.4. Connecting to the Network and Shopping on the Internet
+#### 2.3.5. Connecting to the Network and Shopping on the Internet
 
 Let's connect our node `A` to other nodes on the testnet network and try purchasing some virtual coffees on the internet.
 
-* Find a node from [this lightning node explorer](https://explorer.acinq.co/). You may pick the one you like its 'alias', or some strongly connected node 
+* Find a node from [this lightning node explorer](https://explorer.acinq.co/). You may pick the one you like its 'alias', or some random strongly connected node.
+* Connect to a remote node and open a channel to it the same way we did locally. The address of the node you've selected will be visible on the upper right corner of the site.
+* You may connect and open channel to more than a single remote node.
+* You may try finding your own node on the map.
+
+***
+Now that our node is connected to the outer network, we can try making a purchase over the lightning network.
+
+* Go to [this site](https://starblocks.acinq.co/) and add some coffees to your cart.
+* Click 'checkout' to see the generated invoice.
+* Pay the invoice with the same command we've previously used, copy the encoded invoice string from the site and pass it as an argument.
+```
+$ lncli -n testnet sendpayment --pay_req=<encoded_invoice>
+{
+	"payment_error": "",
+	"payment_preimage": "*****************************************bf26cc064904729a21e28",
+	"payment_route": {
+		...
+		...
+```
+* Enjoy your first Lightning purchase.
+***
+#### 2.3.6. Receiving Payments
+
+Now that we can send payments over the lightning network, let's try receiving a payment.
+
+* Download the "Eclair Mobile Testnet" app from the app store.
+* Create a wallet on the app, send test Bitcoins to it from a faucet.
+* Connect to a node from the app and open a channel to it. You may try connecting to a random node or an ACINQ node. Connecting and opening a channel is pretty simple on the app.
+* Try making a purchase from [Starblocks](https://starblocks.acinq.co/) again to see that it works. This time you can scan the QR code on the checkout page.
+* From your Lightning node on the Pi, generate an invoice for a small amount of payment. Make sure that you have spent more money over the Lightning network than the amount you're requesting. Otherwise you wouldn't have enough inbound capacity on your channels to receive the payment.
+* Use [this site](https://www.qrcode-monkey.com/) to convert your invoice text to QR code. This way you can easily scan it with your phone.
+* Scan the QR code to pay the invoice.
+***
+**Problems**
+
+I couldn't successfully receive a payment to the node running on my Pi, despite having enough inbound capacity. The Eclair app says "Couldn't find a route".
+
+The Eclair app has a setting that prevents making Lightning payments if the transaction fee would be too high. Switching this option off didn't work for me.
+
+Some research reveals that my ISP is using Carrier-Grade NAT. Which means that my router is connected to a "local" network that share the same public IP address, i.e. my router is behind another router. This is a problem, since when a remote computer wants to send a message to my public address port 9735, the ISP's router needs to know that I am the one who expects that message. But my router's "local" IP is dynamically assigned and there is no way to configure port forwarding on the ISP's router.
+***
+## 3. How to Set Up a VPN Server on an Amazon EC2 Instance
+### 3.1. Introduction
+### 3.2. Launching an EC2 instance
+### 3.3. Setting up OpenVPN
+### 3.4. Connecting the client
+### 3.5. Trying again to receive payments over the Lightning network
+
 
 ***
 ### A. References
