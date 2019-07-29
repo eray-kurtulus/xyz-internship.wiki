@@ -719,6 +719,8 @@ Before we can send payments, we will need to set up payment channels from `A` to
   ```
   > `--local_amt` specifies the amount of money that `A` will commit to the channel. To see the full list of options, you can try `lncli openchannel --help`.
   > 
+  > Unlike the connect command, this time we are passing `B`'s public key without its address. This is because we can only open channels to our peers (nodes we have connected to) and therefore LND already knows their addresses.
+  > 
   > Notice the `-n testnet` argument. It is the shorthand of the `--network=testnet`.
 
 * Let's open the `B`<->`C` channel.  
@@ -749,7 +751,109 @@ lncli -n testnet listchannels
             ...
 ```
 
+* Check that `B`<–>`C` channel was created:
 
+```
+bob$ lnclib listchannels
+{
+    "channels": [
+        {
+            "active": true,
+            "remote_pubkey": <C_PUBKEY>,
+            "channel_point": "*****************************",
+            "chan_id": "*******************",
+            "capacity": "50000",
+            ...
+            ...
+```
+***
+Now that we have opened channels, we can try sending payments. Let's send a payment from `A` to `C`.
+
+* First, `C` will need to generate an invoice:
+
+```
+charlie$ lnclic addinvoice --amt=1000
+{
+        "r_hash": "<a_random_rhash_value>",
+        "pay_req": "<encoded_invoice>",
+        "add_index": 1
+}
+
+```
+
+* Then, `A` needs to accept the payment:
+
+```
+alice$ lnclia sendpayment --pay_req=<encoded_invoice>
+{
+	"payment_error": "",
+	"payment_preimage": "*****************************************bf26cc064904729a21e28",
+	"payment_route": {
+		"total_time_lock": 650,
+		"total_amt": 1000,
+		"hops": [
+			{
+				"chan_id": ***********2512,
+				"chan_capacity": 50000,
+				"amt_to_forward": 1000,
+                "expiry": 650,
+                "amt_to_forward_msat": 1000000
+			}
+		],
+		"total_amt_msat": 1000000
+	}
+}
+
+# Check that A's channel balance was decremented accordingly:
+alice$ lnclia listchannels
+
+# Check that C's channel was credited with the payment amount:
+charlie$ lnclic listchannels
+```
+***
+#### 2.3.4. Closing Channels
+For practice, let’s try closing a channel.
+```
+bob$ lnclib listchannels
+{
+    "channels": [
+        {
+            "active": true,
+            "remote_pubkey": "*******************************************9e6e8e5e0fc7d429b38",
+       ---->"channel_point": "*************************504e68d0991f0276adff94c6ba91c7f6cd4275:0",
+            "chan_id": "1337********4411",
+            "capacity": "50000",
+            "local_balance": "49000",
+            "remote_balance": "1000",
+            "unsettled_balance": "0",
+            "total_satoshis_sent": "1000",
+            "total_satoshis_received": "0",
+            "num_updates": "2"
+        }
+    ]
+}
+```
+
+The Channel point consists of two numbers separated by a colon, which uniquely identifies the channel. The first number is `funding_txid` and the second number is `output_index`.
+
+* Close the `B`<-->`C` channel from `B`'s side.
+
+```
+bob$ lnclib closechannel --funding_txid=<funding_txid> --output_index=<output_index>
+```
+* Wait for a while for the channel to close.
+* Check that `B`'s on-chain balance was credited by his settled amount in the channel.
+
+```
+bob$ lnclib walletbalance
+```
+
+***
+#### 2.3.4. Connecting to the Network and Shopping on the Internet
+
+Let's connect our node `A` to other nodes on the testnet network and try purchasing some virtual coffees on the internet.
+
+* Find a node from [this lightning node explorer](https://explorer.acinq.co/). You may pick the one you like its 'alias', or some strongly connected node 
 
 ***
 ### A. References
