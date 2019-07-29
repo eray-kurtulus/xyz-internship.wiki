@@ -897,7 +897,12 @@ Some research reveals that my ISP is using Carrier-Grade NAT. Which means that m
 ***
 ## 3. How to Set Up a VPN Server on an Amazon EC2 Instance
 ### 3.1. Introduction
+Normally, we would buy a static public IP from our ISP. But, in order to gain some experience on networking, server management and AWS, I've decided to launch an EC2 instance, set it up as a VPN server and forward all my Pi's internet traffic through it. This way, we will have a static IP from Amazon, and we can configure port forwarding settings on the VPN as we like.
+***
 ### 3.2. Launching an EC2 instance
+* Go to https://aws.amazon.com/
+* Create an AWS account and get verified.
+* Launch an EC2 instance using the web interface.
 ### 3.3. Setting up OpenVPN
 ### 3.4. Connecting the client
 ### 3.5. Trying again to receive payments over the Lightning network
