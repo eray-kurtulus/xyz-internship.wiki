@@ -942,7 +942,7 @@ We need to configure the security group of our EC2 instance so that we allow the
 > Or you may install a terminal web browser like ELinks or Lynx and search for "what is my ip" on google.com
 * Download openvpn-install.sh script:  
   `wget https://git.io/vpn -O openvpn-install.sh`  
-* Run the script:
+* Run the script:  
   `sudo bash openvpn-install.sh`  
 * When prompted for an IP address, type your instance's public IP.
 * When prompted for a port, type 1194.
@@ -951,29 +951,29 @@ We need to configure the security group of our EC2 instance so that we allow the
 
 * SSH into your Pi.
 * Transfer the created `.ovpn` file to your Pi via SCP.
-> For example:
+> For example:  
 > `scp ubuntu@<elasticIP>:~/<name>.ovpn .`  
 
-* Install OpenVPN:
+* Install OpenVPN:  
  `sudo apt install openvpn`
-* Copy the `.ovpn` file like this:
+* Copy the `.ovpn` file like this:  
   `sudo cp <name>.ovpn /etc/openvpn/client.conf`
-* Test connectivity:
+* Test connectivity:  
 `sudo openvpn --client --config /etc/openvpn/client.conf`
-* Your Pi will automatically connect when it restarts. Use the following commands to start, stop and restart the OpenVPN service when necessary:
-  `sudo systemctl start openvpn@client`
-  `sudo systemctl stop openvpn@client`
-  `sudo systemctl restart openvpn@client`
+* Your Pi will automatically connect when it restarts. Use the following commands to start, stop and restart the OpenVPN service when necessary:  
+  `sudo systemctl start openvpn@client`  
+  `sudo systemctl stop openvpn@client`  
+  `sudo systemctl restart openvpn@client`  
 
-> You can use the same commands on the EC2 instance to stop and start the VPN server. Just type "server" instead of "client" like this:
+> You can use the same commands on the EC2 instance to stop and start the VPN server. Just type "server" instead of "client" like this:  
 > `sudo systemctl start openvpn@server`
 
-* Test your connectivity to the server:
-  * Ping the OpenVPN server gateway:
+* Test your connectivity to the server:  
+  * Ping the OpenVPN server gateway:  
     `ping 10.8.0.1`
-  * See the routing setup:
+  * See the routing setup:  
     `ip route`
-  * Make sure that your public IP is indeed the elastic IP associated to your EC2 instance:
+  * Make sure that your public IP is indeed the elastic IP associated to your EC2 instance:  
     `dig TXT +short o-o.myaddr.l.google.com @ns1.google.com`
 
 ***
