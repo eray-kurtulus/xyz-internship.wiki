@@ -896,26 +896,107 @@ The Eclair app has a setting that prevents making Lightning payments if the tran
 Some research reveals that my ISP is using Carrier-Grade NAT. Which means that my router is connected to a "local" network that share the same public IP address, i.e. my router is behind another router. This is a problem, since when a remote computer wants to send a message to my public address port 9735, the ISP's router needs to know that I am the one who expects that message. But my router's "local" IP is dynamically assigned and there is no way to configure port forwarding on the ISP's router.
 ***
 ## 3. How to Set Up a VPN Server on an Amazon EC2 Instance
+
 ### 3.1. Introduction
-Normally, we would buy a static public IP from our ISP. But, in order to gain some experience on networking, server management and AWS, I've decided to launch an EC2 instance, set it up as a VPN server and forward all my Pi's internet traffic through it. This way, we will have a static IP from Amazon, and we can configure port forwarding settings on the VPN as we like.
+Normally, to solve the problem we are experiencing right now, we would buy a static public IP from our ISP. But, in order to gain some experience on networking, server management and AWS, I've decided to launch an EC2 instance, set it up as a VPN server and forward all my Pi's internet traffic through it. This way, we will have a static IP from Amazon, and we can configure port forwarding settings on the VPN as we like.
 ***
 ### 3.2. Launching an EC2 instance
+
 * Go to https://aws.amazon.com/
 * Create an AWS account and get verified.
 * Launch an EC2 instance using the web interface.
+
+> I have preferred an Ubuntu machine, and this document will assume the use of Ubuntu.
+
+**Configuring the security group of our EC2 instance**
+
+We need to configure the security group of our EC2 instance so that we allow the access to necessary ports.
+
+* Log in to Amazon EC2 Management Console.
+* Find and click on your instance on the instances tab.
+* Below, on the description tab, find the security group your instance belongs to and click on it.
+* On the inbound tab, click "Edit" to edit the inbound rules.
+* Allow:
+  * Port 22 for SSH,
+  * Port 18333 for the Bitcoin testnet,
+  * Port 9735 for the Lightning network,
+  * Port 1900 for UPnP,
+  * Port 1194 for OpenVPN.
+* Save the configuration.
+
+> I have also allowed all ICMP traffic to be able to ping the server while testing.
+***
+**Allocating an elastic IP and associating it with your EC2 instance**
+* On the EC2 Dashboard, head over to "Elastic IPs" tab.
+* Allocate a new address and associate this address with your EC2 instance.
+
+> This elastic IP will be your EC2 instance's public IP, and it will eventually be your Lightning Node's public IP. Take a note of this address because you're going to need it.
+
+***
 ### 3.3. Setting up OpenVPN
-### 3.4. Connecting the client
+
+* SSH into your EC2 instance.
+* Note your EC2 instance's public IP. (the elastic IP)
+> To test that your instance's public IP is indeed the elastic IP associated to it, you may try running a command like: 
+> `host myip.opendns.com resolver1.opendns.com`
+> Or you may install a terminal web browser like ELinks or Lynx and search for "what is my ip" on google.com
+* Download openvpn-install.sh script:  
+  `wget https://git.io/vpn -O openvpn-install.sh`  
+* Run the script:
+  `sudo bash openvpn-install.sh`  
+* When prompted for an IP address, type your instance's public IP.
+* When prompted for a port, type 1194.
+***
+### 3.4. Connecting the client (Raspberry Pi)
+
+* SSH into your Pi.
+* Transfer the created `.ovpn` file to your Pi via SCP.
+> For example:
+> `scp ubuntu@<elasticIP>:~/<name>.ovpn .`  
+
+* Install OpenVPN:
+ `sudo apt install openvpn`
+* Copy the `.ovpn` file like this:
+  `sudo cp <name>.ovpn /etc/openvpn/client.conf`
+* Test connectivity:
+`sudo openvpn --client --config /etc/openvpn/client.conf`
+* Your Pi will automatically connect when it restarts. Use the following commands to start, stop and restart the OpenVPN service when necessary:
+  `sudo systemctl start openvpn@client`
+  `sudo systemctl stop openvpn@client`
+  `sudo systemctl restart openvpn@client`
+
+> You can use the same commands on the EC2 instance to stop and start the VPN server. Just type "server" instead of "client" like this:
+> `sudo systemctl start openvpn@server`
+
+* Test your connectivity to the server:
+  * Ping the OpenVPN server gateway:
+    `ping 10.8.0.1`
+  * See the routing setup:
+    `ip route`
+  * Make sure that your public IP is indeed the elastic IP associated to your EC2 instance:
+    `dig TXT +short o-o.myaddr.l.google.com @ns1.google.com`
+
+***
 ### 3.5. Trying again to receive payments over the Lightning network
 
+Now if you run the command `lncli -n testnet getinfo`, you should see your node's URI info in the following format (restart lnd if necessary):
+
+    <pubkey>@<publicIP>:<port>
+
+> While starting lnd, you may need to include the argument `--externalip=<publicIP>` on the command. If you can't see your node's URI with the "getinfo" command, try running lnd this way.
+
+I've tried again to receive payments to my node over the Lightning network as we did at section `2.3.6.` but failed to do so. I have checked the routing and forwarding rules on the EC2 instance but couldn't figure out the cause of the issue. Right now, my node is not capable of receiving payments.
 
 ***
 ### A. References
 * https://dev.lightning.community/tutorial/
 * https://stadicus.github.io/RaspiBolt/
 * https://dev.lightning.community/guides/installation/
-* https://medium.com/coinmonks/bitcoin-lightning-network-run-your-node-at-home-for-fun-and-no-profit-da5b61be2ba9
 * https://en.wikipedia.org/wiki/Remote_procedure_call
-
+* https://openvpn.net/quick-start-guide/
+* https://community.openvpn.net/openvpn/wiki/HOWTO
+* https://www.cyberciti.biz/faq/howto-setup-openvpn-server-on-ubuntu-linux-14-04-or-16-04-lts/
+* https://medium.com/coinmonks/bitcoin-lightning-network-run-your-node-at-home-for-fun-and-no-profit-da5b61be2ba9
 
 
 > Written with [StackEdit](https://stackedit.io/).
