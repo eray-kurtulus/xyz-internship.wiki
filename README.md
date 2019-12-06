@@ -985,7 +985,7 @@ Now if you run the command `lncli -n testnet getinfo`, you should see your node'
 
 > While starting lnd, you may need to include the argument `--externalip=<publicIP>` on the command. If you can't see your node's URI with the "getinfo" command, try running lnd this way.
 
-I've tried again to receive payments to my node over the Lightning network as we did at section `2.3.6.` but failed to do so. I have checked the routing and forwarding rules on the EC2 instance but couldn't figure out the cause of the issue. Right now, my node is not capable of receiving payments.
+I've tried again to receive payments to my node over the Lightning network as we did at section `2.3.6.` and succeeded to do so. Right now, my node is capable of receiving payments. If yours isn't, make sure you have set up the security group on the AWS correctly and go over the firewall rules of your setup.
 
 ***
 ### A. References
